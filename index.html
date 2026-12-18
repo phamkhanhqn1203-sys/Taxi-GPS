@@ -3,14 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Đồng Hồ Taxi GPS</title>
+    <title>Taxi VF6 GPS</title>
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Taxi VF6 GPS">
+
+    <!-- Avatar biểu tượng app chuẩn theo hình VF6 Taxi GPS -->
+    <link rel="apple-touch-icon" sizes="180x180" href="https://raw.githubusercontent.com/phamkhanhqn1203-sys/Taxi-GPS-/main/29906b-7-draft.png">
+    <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/phamkhanhqn1203-sys/Taxi-GPS-/main/29906b-7-draft.png">
+
     <style>
         :root {
-            --primary: #1a56db;
+            --primary: #1d4ed8;
+            --primary-dark: #1e429f;
             --danger: #e02424;
-            --success: #0e9f6e;
+            --success: #059669;
             --bg: #f3f4f6;
             --card: #ffffff;
             --text: #111827;
@@ -19,6 +26,30 @@
         body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; padding-bottom: 84px; }
         .container { max-width: 480px; margin: 0 auto; }
 
+        /* Tiêu đề ứng dụng kèm avatar thu nhỏ */
+        .app-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 14px;
+            padding: 4px 6px;
+        }
+        .app-logo {
+            width: 42px;
+            height: 42px;
+            border-radius: 10px;
+            object-fit: cover;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            border: 1.5px solid #fff;
+        }
+        .app-title {
+            display: flex;
+            flex-direction: column;
+        }
+        .app-name { font-size: 17px; font-weight: 800; color: #111827; margin: 0; }
+        .app-subtitle { font-size: 11px; color: #6b7280; font-weight: 500; }
+
+        /* Thẻ hiển thị chính */
         .hero-card {
             background: linear-gradient(135deg, #1d4ed8, #2563eb);
             color: white;
@@ -84,6 +115,15 @@
 <body>
 
 <div class="container">
+    <!-- Header ứng dụng -->
+    <div class="app-header">
+        <img class="app-logo" src="https://raw.githubusercontent.com/phamkhanhqn1203-sys/Taxi-GPS-/main/29906b-7-draft.png" alt="VF6 GPS Taxi">
+        <div class="app-title">
+            <h1 class="app-name">Đồng Hồ Taxi VF6 GPS</h1>
+            <span class="app-subtitle">Hệ thống đo cước tự động bằng vệ tinh</span>
+        </div>
+    </div>
+
     <!-- TAB 1: TÍNH CƯỚC -->
     <div id="tab-meter" class="tab-content active">
         <div class="hero-card">
