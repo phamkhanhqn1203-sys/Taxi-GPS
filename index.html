@@ -98,24 +98,23 @@
 
     .sheet {
       position: fixed; left: 14px; right: 14px;
-      top: calc(74px + env(safe-area-inset-top));
-      bottom: calc(156px + env(safe-area-inset-bottom));
-      max-height: none;
-      overflow-y: auto; background: rgba(255, 255, 255, 0.98); border-radius: 20px;
-      padding: 14px; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.22); display: none;
+      top: calc(70px + env(safe-area-inset-top));
+      max-height: 36dvh;
+      overflow-y: auto; background: rgba(255, 255, 255, 0.96); border-radius: 18px;
+      padding: 11px 12px; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18); display: none;
     }
     .sheet.open { display: block; }
     .sheet-head {
       display: flex; align-items: center; justify-content: space-between;
-      font-weight: 800; margin-bottom: 10px;
+      font-weight: 800; font-size: 13px; margin-bottom: 8px;
     }
     .close-btn {
       border: none; background: #e2e8f0; color: var(--ink);
-      width: 28px; height: 28px; border-radius: 999px; font-weight: 800; cursor: pointer;
+      width: 26px; height: 26px; border-radius: 999px; font-weight: 800; cursor: pointer;
     }
 
-    .row { display: flex; gap: 8px; margin-bottom: 8px; }
-    input, button.action { border-radius: 12px; border: 1px solid #cbd5e1; padding: 10px 12px; font-size: 14px; }
+    .row { display: flex; gap: 6px; margin-bottom: 6px; }
+    input, button.action { border-radius: 11px; border: 1px solid #cbd5e1; padding: 8px 10px; font-size: 13px; }
     input { flex: 1; min-width: 0; background: #fff; }
     button.action { border: none; background: var(--primary); color: #fff; font-weight: 700; cursor: pointer; white-space: nowrap; }
     .row > button.action { flex: 1; }
@@ -124,9 +123,10 @@
     button.action.ok { background: var(--ok); }
     button.action.danger { background: #fee2e2; color: var(--danger); }
 
+    .route-info { font-size: 12px; font-weight: 700; color: var(--primary-dark); margin: 4px 0 6px; }
     .result-item, .trip-item {
-      padding: 9px 10px; border-radius: 12px; background: #f1f8f9;
-      margin-bottom: 6px; font-size: 13px; cursor: pointer;
+      padding: 7px 9px; border-radius: 10px; background: #f1f8f9;
+      margin-bottom: 5px; font-size: 12px; cursor: pointer;
     }
     .result-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -154,17 +154,19 @@
 
     <div id="sheet-search" class="sheet">
       <div class="sheet-head">
-        <span>Tìm địa điểm (ưu tiên quanh xe)</span>
+        <span>Tìm &amp; chỉ đường tới điểm</span>
         <button class="close-btn" onclick="closeSheets()">×</button>
       </div>
       <div class="row">
-        <input id="q-place" placeholder="Gõ tên đường, quán, hoặc lat,lng..." oninput="onSearchInput()">
+        <input id="q-place" placeholder="Tên đường, quán, hoặc lat,lng..." oninput="onSearchInput()">
         <button class="action" onclick="runSearch(true)">Tìm</button>
       </div>
+      <div id="route-info" class="route-info"></div>
       <div id="search-results"></div>
-      <div class="row" style="margin-top:8px;">
-        <button class="action secondary" onclick="saveFavorite()">⭐ Lưu điểm</button>
-        <button class="action ok" onclick="openExternalNav()">🗺 Dẫn đường ngoài</button>
+      <div class="row" style="margin-top:4px;">
+        <button class="action secondary" onclick="saveFavorite()">⭐ Lưu</button>
+        <button class="action secondary" onclick="clearRoute()">Xóa tuyến</button>
+        <button class="action ok" onclick="openExternalNav()">🗺 Maps</button>
       </div>
     </div>
 
@@ -180,7 +182,7 @@
       <div class="sheet-head">
         <strong id="day-sum">Chuyến của tôi</strong>
         <div style="display:flex;gap:6px;">
-          <button class="action danger" style="padding:6px 10px;font-size:12px;" onclick="clearTrips()">Xóa</button>
+          <button class="action danger" style="padding:4px 8px;font-size:11px;" onclick="clearTrips()">Xóa</button>
           <button class="close-btn" onclick="closeSheets()">×</button>
         </div>
       </div>
@@ -198,7 +200,7 @@
         <label>11km+ (/km)<input id="t-far" type="number" step="500"></label>
         <label>Phụ phí<input id="t-extra" type="number" step="500"></label>
       </div>
-      <div class="row" style="margin-top:10px;"><button class="action" onclick="saveTariff()">Lưu biểu phí</button></div>
+      <div class="row" style="margin-top:8px;"><button class="action" onclick="saveTariff()">Lưu biểu phí</button></div>
     </div>
 
     <div id="sheet-menu" class="sheet">
@@ -210,7 +212,6 @@
         <button class="action secondary" onclick="manualKm()">✏️ Nhập KM tay</button>
         <button class="action danger" onclick="finishAndReset(false)">↺ Hủy &amp; Reset</button>
       </div>
-      <div class="row"><button class="action secondary" onclick="closeSheets()">Đóng</button></div>
     </div>
 
     <div class="bottom-stack">
@@ -238,11 +239,12 @@
     let totalKm = 0, elapsedSec = 0, lastCoords = null, gpsStart = 0;
     let pickedPt = null, carMarker = null, pinMarker = null, searchTimer = null, searchSeq = 0;
 
-    let map = null, trackLine = null;
+    let map = null, trackLine = null, routeLine = null;
     try {
       map = L.map('map', { zoomControl: false }).setView([13.756, 109.219], 13);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
       trackLine = L.polyline([], { color: '#00b1b8', weight: 5 }).addTo(map);
+      routeLine = L.polyline([], { color: '#007c8a', weight: 5, opacity: 0.9 }).addTo(map);
     } catch {}
 
     function calcFare(km) {
@@ -368,7 +370,7 @@
       let items = [];
 
       try {
-        const pRes = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${bias.lat}&lon=${bias.lng}&limit=6&lang=default`);
+        const pRes = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${bias.lat}&lon=${bias.lng}&limit=5&lang=default`);
         if (pRes.ok) {
           const pData = await pRes.json();
           items = (pData.features || []).map(f => {
@@ -383,7 +385,7 @@
 
       if (!items.length) {
         try {
-          const nRes = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=vn&viewbox=${bias.lng-0.4},${bias.lat+0.4},${bias.lng+0.4},${bias.lat-0.4}&q=${encodeURIComponent(q)}`);
+          const nRes = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=vn&viewbox=${bias.lng-0.4},${bias.lat+0.4},${bias.lng+0.4},${bias.lat-0.4}&q=${encodeURIComponent(q)}`);
           if (nRes.ok) {
             const nData = await nRes.json();
             items = nData.map(it => {
@@ -399,7 +401,7 @@
 
       box.innerHTML = '';
       if (!items.length) {
-        box.innerHTML = '<div style="font-size:12px;color:var(--muted);">Không tìm thấy. Thử gõ ngắn hơn hoặc dán tọa độ lat,lng.</div>';
+        box.innerHTML = '<div style="font-size:12px;color:var(--muted);">Không tìm thấy. Thử gõ ngắn hơn hoặc lat,lng.</div>';
         return;
       }
 
@@ -414,6 +416,36 @@
       });
     }
 
+    async function drawRouteTo(lat, lng) {
+      if (!map || !routeLine) return;
+      const start = getBiasCoords();
+      const info = document.getElementById('route-info');
+      info.innerText = 'Đang tính đường đi...';
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${start.lng},${start.lat};${lng},${lat}?overview=full&geometries=geojson`;
+        const data = await (await fetch(url)).json();
+        const r = data.routes && data.routes[0];
+        if (r) {
+          routeLine.setLatLngs(r.geometry.coordinates.map(c => [c[1], c[0]]));
+          const km = r.distance / 1000;
+          const min = Math.max(1, Math.round(r.duration / 60));
+          info.innerText = `Đường đi: ${km.toFixed(1)} km · ~${min} phút · Ước tính ${fmtVND(calcFare(km))}`;
+          map.fitBounds(routeLine.getBounds(), { padding: [110, 175] });
+          return;
+        }
+      } catch {}
+      const d = haversineKm(start.lat, start.lng, lat, lng);
+      routeLine.setLatLngs([[start.lat, start.lng], [lat, lng]]);
+      info.innerText = `Đường chim bay: ${d.toFixed(1)} km (không tải được tuyến OSRM)`;
+    }
+
+    function clearRoute() {
+      pickedPt = null;
+      if (routeLine) routeLine.setLatLngs([]);
+      if (pinMarker && map) { map.removeLayer(pinMarker); pinMarker = null; }
+      document.getElementById('route-info').innerText = '';
+    }
+
     function selectPlace(lat, lng, label) {
       pickedPt = { lat, lng, label };
       document.getElementById('q-place').value = label;
@@ -422,7 +454,7 @@
         if (pinMarker) map.removeLayer(pinMarker);
         pinMarker = L.marker([lat, lng]).addTo(map);
         followMe = false; document.getElementById('track-btn').classList.remove('active');
-        map.setView([lat, lng], 16);
+        drawRouteTo(lat, lng);
       }
     }
 
@@ -444,11 +476,11 @@
       const box = document.getElementById('fav-list');
       const favs = readStorage(FAV_KEY, []);
       box.innerHTML = '';
-      if (!favs.length) { box.innerHTML = '<div style="font-size:13px;color:var(--muted);">Chưa có điểm yêu thích.</div>'; return; }
+      if (!favs.length) { box.innerHTML = '<div style="font-size:12px;color:var(--muted);">Chưa có điểm yêu thích.</div>'; return; }
       favs.forEach(f => {
         const el = document.createElement('div');
         el.className = 'trip-item'; el.textContent = f.label;
-        el.onclick = () => { selectPlace(f.lat, f.lng, f.label); closeSheets(); };
+        el.onclick = () => { toggleSheet('search'); selectPlace(f.lat, f.lng, f.label); };
         box.appendChild(el);
       });
     }
@@ -460,7 +492,7 @@
       document.getElementById('day-sum').innerText = `Chuyến của tôi (${fmtVND(sum)})`;
       box.innerHTML = trips.length
         ? trips.map(t => `<div class="trip-item"><strong>${Number(t.km || 0).toFixed(2)} km</strong> · ${t.dur || '00:00'} · <strong>${fmtVND(t.fare)}</strong><br><span style="font-size:11px;color:var(--muted);">${t.time || ''}</span></div>`).join('')
-        : '<div style="font-size:13px;color:var(--muted);">Chưa có cuốc xe.</div>';
+        : '<div style="font-size:12px;color:var(--muted);">Chưa có cuốc xe.</div>';
     }
 
     function clearTrips() { try { localStorage.removeItem(TRIPS_KEY); } catch {} renderTrips(); }
