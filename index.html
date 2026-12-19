@@ -1,504 +1,609 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Đồng Hồ Taxi GPS</title>
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-   <meta name="apple-mobile-web-app-title" content="Taxi VF6 GPS">
-<link rel="apple-touch-icon" sizes="180x180" href="https://phamkhanhqn1203-sys.github.io/Taxi-GPS-/taxi-vf6.png">
-<link rel="icon" type="image/png" href="https://phamkhanhqn1203-sys.github.io/Taxi-GPS-/taxi-vf6.png">
-    <style>
-        :root {
-            --primary: #1a56db;
-            --danger: #e02424;
-            --success: #0e9f6e;
-            --bg: #f3f4f6;
-            --card: #ffffff;
-            --text: #111827;
-        }
-        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-        body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; padding-bottom: 84px; }
-        .container { max-width: 480px; margin: 0 auto; }
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Taxi VF6 GPS</title>
 
-        .hero-card {
-            background: linear-gradient(135deg, #1d4ed8, #2563eb);
-            color: white;
-            border-radius: 20px;
-            padding: 20px;
-            box-shadow: 0 10px 25px rgba(37, 99, 235, 0.3);
-            margin-bottom: 16px;
-        }
-        .hero-label { font-size: 14px; opacity: 0.9; display: flex; justify-content: space-between; align-items: center; }
-        .badge-avg { background: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
-        .fare-amount { font-size: 46px; font-weight: 800; margin: 8px 0; letter-spacing: -1px; }
-        .hero-footer { display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 500; border-top: 1px solid rgba(255,255,255,0.2); padding-top: 12px; margin-top: 8px; }
-        .gps-status { display: flex; align-items: center; gap: 6px; font-size: 13px; }
-        .dot { width: 10px; height: 10px; border-radius: 50%; background: #9ca3af; }
-        .dot.active { background: #34d399; box-shadow: 0 0 8px #34d399; animation: pulse 1.5s infinite; }
-        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.4; } 100% { opacity: 1; } }
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Taxi VF6 GPS">
+  <meta name="theme-color" content="#00b1b8">
 
-        .card { background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
-        .btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
-        .btn {
-            border: none; border-radius: 12px; padding: 14px; font-size: 15px; font-weight: 700;
-            cursor: pointer; transition: 0.2s; display: flex; justify-content: center; align-items: center; gap: 8px;
-        }
-        .btn:active { transform: scale(0.97); }
-        .btn-start { background: var(--success); color: white; grid-column: span 2; }
-        .btn-stop { background: var(--danger); color: white; }
-        .btn-save { background: var(--primary); color: white; }
-        .btn-reset { background: #fee2e2; color: var(--danger); padding: 9px 12px; font-size: 13px; border-radius: 10px; border: none; font-weight: 600; cursor: pointer; }
-        .btn-secondary { background: #e5e7eb; color: #1f2937; }
+  <link rel="apple-touch-icon" sizes="180x180" href="./taxi-vf6.png">
+  <link rel="icon" type="image/png" sizes="180x180" href="./taxi-vf6.png">
+  <meta property="og:title" content="Taxi VF6 GPS">
+  <meta property="og:image" content="./taxi-vf6.png">
 
-        .manual-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-        .km-input-box { display: flex; align-items: center; border: 2px solid #d1d5db; border-radius: 12px; padding: 8px 14px; font-size: 24px; font-weight: 700; }
-        .km-input-box input { border: none; outline: none; width: 100%; font-size: 26px; font-weight: 700; background: transparent; }
-        .quick-btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
-        .q-btn { background: #eff6ff; color: var(--primary); border: 1px solid #bfdbfe; padding: 10px 0; border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; }
+  <style>
+    :root {
+      --primary: #00b1b8;
+      --primary-dark: #007c8a;
+      --danger: #e02424;
+      --success: #0e9f6e;
+      --bg: #e9f8fa;
+      --card: rgba(255, 255, 255, 0.94);
+      --text: #0f2930;
+      --muted: #4b6b73;
+      --border: rgba(0, 124, 138, 0.18);
+    }
 
-        .form-grid { display: grid; gap: 12px; margin-top: 12px; }
-        .field label { display: block; font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 4px; }
-        .field input, .field select {
-            width: 100%; padding: 11px 12px; border: 1.5px solid #d1d5db; border-radius: 10px;
-            font-size: 16px; font-weight: 600; background: #fff; color: var(--text);
-        }
-        .save-msg { margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--success); min-height: 18px; }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
 
-        .history-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #e5e7eb; }
-        .history-item:last-child { border-bottom: none; }
-        .h-time { font-size: 12px; color: #6b7280; }
-        .h-km { font-weight: 600; font-size: 15px; }
-        .h-fare { font-weight: 700; color: var(--primary); font-size: 16px; }
-        .empty-state { text-align: center; color: #9ca3af; padding: 20px 0; font-size: 14px; }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 88% 12%, rgba(0, 177, 184, 0.24), transparent 45%),
+        linear-gradient(165deg, #d6f4f7 0%, #eef7f9 55%, #c7ecf0 100%);
+      min-height: 100vh;
+      position: relative;
+    }
 
-        .bottom-nav {
-            position: fixed; bottom: 0; left: 0; right: 0; background: white;
-            display: flex; border-top: 1px solid #e5e7eb; padding: 10px 0; justify-content: space-around;
-        }
-        .nav-item { background: none; border: none; font-size: 13px; color: #6b7280; font-weight: 600; cursor: pointer; }
-        .nav-item.active { color: var(--primary); }
-        .tab-content { display: none; }
-        .tab-content.active { display: block; }
-        .rate-preview { font-size: 13px; color: #4b5563; background: #f9fafb; padding: 10px 12px; border-radius: 10px; margin-top: 12px; line-height: 1.5; }
-    </style>
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: url("./taxi-vf6.png") center 76% / 260px auto no-repeat;
+      opacity: 0.06;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      max-width: 520px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .header {
+      background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+      color: #fff;
+      padding: 14px 16px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 8px 20px rgba(0, 124, 138, 0.22);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand img {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: #fff;
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .gps-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.18);
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .gps-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #cbd5e1;
+    }
+
+    .gps-dot.active {
+      background: #4ade80;
+      box-shadow: 0 0 8px #4ade80;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 4px 16px rgba(15, 41, 48, 0.06);
+    }
+
+    .fare-main {
+      text-align: center;
+      padding: 6px 0 12px;
+    }
+
+    .fare-value {
+      font-size: 42px;
+      font-weight: 800;
+      color: var(--primary-dark);
+      letter-spacing: -0.5px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      text-align: center;
+      margin-top: 8px;
+    }
+
+    .stat-box {
+      background: #f2fbfc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 6px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .stat-val {
+      font-size: 16px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 13px 14px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      grid-column: span 2;
+    }
+
+    .btn-stop {
+      background: #f59e0b;
+      color: #fff;
+    }
+
+    .btn-save {
+      background: var(--success);
+      color: #fff;
+    }
+
+    .btn-ghost {
+      background: #e6f4f6;
+      color: var(--primary-dark);
+    }
+
+    .btn-danger {
+      background: #fee2e2;
+      color: var(--danger);
+    }
+
+    .section-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--primary-dark);
+      margin: 0 0 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    input {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      font-size: 14px;
+      color: var(--text);
+      background: #fff;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #f6fcfd;
+      border: 1px solid var(--border);
+      font-size: 13px;
+    }
+  </style>
 </head>
 <body>
-
-<div class="container">
-    <!-- TAB 1: TÍNH CƯỚC -->
-    <div id="tab-meter" class="tab-content active">
-        <div class="hero-card">
-            <div class="hero-label">
-                <span>Tổng tiền khách phải trả</span>
-                <span class="badge-avg" id="avg-price">TB: 0 đ/km</span>
-            </div>
-            <div class="fare-amount" id="total-fare">0 đ</div>
-            <div class="hero-footer">
-                <span id="distance-display">Quãng đường: 0.00 km</span>
-                <div class="gps-status">
-                    <div class="dot" id="gps-dot"></div>
-                    <span id="gps-text">GPS Sẵn sàng</span>
-                </div>
-            </div>
+  <div class="app">
+    <div class="header">
+      <div class="brand">
+        <img src="./taxi-vf6.png" alt="Taxi VF6 GPS">
+        <div>
+          <div class="brand-title">Taxi VF6 GPS</div>
+          <div style="font-size:11px;opacity:0.9;">Đồng hồ cước Xanh SM</div>
         </div>
-
-        <div class="card">
-            <div style="font-size: 13px; font-weight: 700; color: #4b5563; text-transform: uppercase;">Điều khiển chuyến xe (GPS)</div>
-            <div class="btn-group">
-                <button class="btn btn-start" id="btn-start" onclick="startTrip()">▶ BẮT ĐẦU CHẠY (GPS)</button>
-                <button class="btn btn-stop" id="btn-stop" onclick="stopTrip()" style="display:none;">⏹ DỪNG LẠI</button>
-                <button class="btn btn-save" id="btn-save" onclick="saveTrip()" style="display:none;">+ Lưu chuyến</button>
-            </div>
-            <div style="font-size: 12px; color: #6b7280; margin-top: 10px; text-align: center;">
-                * Vui lòng giữ sáng màn hình khi xe đang chạy để GPS hoạt động liên tục.
-            </div>
-        </div>
-
-        <div class="card">
-            <div class="manual-row">
-                <span style="font-size: 13px; font-weight: 700; color: #4b5563;">SỐ KM HIỆN TẠI (HOẶC NHẬP TAY)</span>
-                <button class="btn-reset" onclick="resetMeter()">Đặt lại</button>
-            </div>
-            <div class="km-input-box">
-                <input type="number" id="km-input" step="0.1" value="0" oninput="onManualInput()">
-                <span style="font-size: 18px; color: #6b7280;">km</span>
-            </div>
-            <div class="quick-btns">
-                <button class="q-btn" onclick="addKm(0.5)">+0.5</button>
-                <button class="q-btn" onclick="addKm(1)">+1 km</button>
-                <button class="q-btn" onclick="addKm(5)">+5 km</button>
-                <button class="q-btn" onclick="addKm(10)">+10 km</button>
-            </div>
-        </div>
+      </div>
+      <div class="gps-badge">
+        <span id="gps-dot" class="gps-dot"></span>
+        <span id="gps-text">Sẵn sàng</span>
+      </div>
     </div>
 
-    <!-- TAB 2: LỊCH SỬ -->
-    <div id="tab-history" class="tab-content">
-        <div class="card">
-            <div class="manual-row">
-                <h3 style="margin: 0;">Lịch sử chuyến đi</h3>
-                <button class="btn-reset" onclick="clearHistory()">Xóa hết</button>
-            </div>
-            <div id="history-summary" style="background: #eff6ff; padding: 12px; border-radius: 10px; margin: 12px 0; font-weight: 600; color: var(--primary); display: flex; justify-content: space-between;">
-                <span>Tổng doanh thu:</span>
-                <span id="total-revenue">0 đ</span>
-            </div>
-            <div id="history-list"></div>
+    <div class="card">
+      <div class="fare-main">
+        <div id="fare-display" class="fare-value">25.000đ</div>
+        <div class="stats">
+          <div class="stat-box">
+            <div class="stat-label">Quãng đường</div>
+            <div id="km-display" class="stat-val">0.00 km</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Tốc độ</div>
+            <div id="speed-display" class="stat-val">0 km/h</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Thời gian</div>
+            <div id="time-display" class="stat-val">00:00</div>
+          </div>
         </div>
+      </div>
+
+      <div class="controls">
+        <button id="btn-start" class="btn-primary" onclick="startTrip()">▶ BẮT ĐẦU CHẠY (GPS)</button>
+        <button id="btn-stop" class="btn-stop" style="display:none;" onclick="stopTrip()">⏸ TẠM DỪNG</button>
+        <button id="btn-save" class="btn-save" style="display:none;" onclick="saveTrip()">💾 LƯU CUỐC</button>
+      </div>
+
+      <div class="controls" style="margin-top:8px;">
+        <button class="btn-ghost" onclick="manualOverride()">✏️ Nhập KM tay</button>
+        <button class="btn-danger" onclick="resetMeter()">↺ Reset</button>
+      </div>
     </div>
 
-    <!-- TAB 3: BIỂU PHÍ (TÙY CHỈNH) -->
-    <div id="tab-rates" class="tab-content">
-        <div class="card">
-            <h3 style="margin: 0;">Tùy chỉnh biểu phí</h3>
-            <div class="form-grid">
-                <div class="field">
-                    <label for="base-fare">Giá mở cửa / km đầu tiên (đ)</label>
-                    <input type="number" id="base-fare" min="0" step="500">
-                </div>
-                <div class="field">
-                    <label for="tier1-end">Mốc kết thúc chặng 1 (km, mặc định 10)</label>
-                    <input type="number" id="tier1-end" min="1" step="0.5">
-                </div>
-                <div class="field">
-                    <label for="tier1-rate">Giá chặng 1 (đ/km, sau km đầu đến mốc)</label>
-                    <input type="number" id="tier1-rate" min="0" step="500">
-                </div>
-                <div class="field">
-                    <label for="tier2-rate">Giá chặng 2 (đ/km, từ mốc trở đi)</label>
-                    <input type="number" id="tier2-rate" min="0" step="500">
-                </div>
-                <div class="field">
-                    <label for="round-step">Làm tròn tiền khách trả</label>
-                    <select id="round-step">
-                        <option value="1000">Đến 1.000 đ</option>
-                        <option value="500">Đến 500 đ</option>
-                        <option value="1">Không làm tròn (1 đ)</option>
-                    </select>
-                </div>
-            </div>
-
-            <div class="btn-group">
-                <button class="btn btn-save" onclick="saveRates()">Lưu biểu phí</button>
-                <button class="btn btn-secondary" onclick="resetDefaultRates()">Khôi phục mặc định</button>
-            </div>
-            <div class="save-msg" id="rate-msg"></div>
-            <div class="rate-preview" id="rate-preview"></div>
-        </div>
+    <div class="card">
+      <div class="section-title">
+        <span>Biểu phí bậc thang (VND)</span>
+        <button class="btn-ghost" style="padding:6px 10px;font-size:12px;" onclick="saveTariff()">Lưu giá</button>
+      </div>
+      <div class="grid-2">
+        <label>Mở cửa (1 km đầu)
+          <input id="tariff-base" type="number" step="500">
+        </label>
+        <label>Từ &gt;1 đến 10 km (/km)
+          <input id="tariff-mid" type="number" step="500">
+        </label>
+        <label>Từ 11 km trở lên (/km)
+          <input id="tariff-far" type="number" step="500">
+        </label>
+        <label>Phụ phí / Ghi chú
+          <input id="tariff-extra" type="number" step="500">
+        </label>
+      </div>
     </div>
-</div>
 
-<div class="bottom-nav">
-    <button class="nav-item active" onclick="switchTab('meter', this)">⏱ Tính cước</button>
-    <button class="nav-item" onclick="switchTab('history', this)">🕒 Lịch sử</button>
-    <button class="nav-item" onclick="switchTab('rates', this)">⚙ Biểu phí</button>
-</div>
+    <div class="card">
+      <div class="section-title">
+        <span>Lịch sử cuốc xe</span>
+        <button class="btn-danger" style="padding:6px 10px;font-size:12px;" onclick="clearHistory()">Xóa lịch sử</button>
+      </div>
+      <div id="history-list" class="history-list"></div>
+    </div>
+  </div>
 
-<script>
-    const DEFAULT_RATES = {
-        baseFare: 25000,
-        tier1End: 10,
-        tier1Rate: 11500,
-        tier2Rate: 9000,
-        roundStep: 1000
+  <script>
+    const TARIFF_KEY = 'vf6_tariff_v1';
+    const HISTORY_KEY = 'vf6_history_v1';
+
+    const DEFAULT_TARIFF = {
+      base: 25000,
+      mid: 11500,
+      far: 9000,
+      extra: 0
     };
 
-    let rates = loadRates();
+    let tariff = loadTariff();
+    let isRunning = false;
     let watchId = null;
     let totalKm = 0;
     let lastCoords = null;
-    let isRunning = false;
+    let elapsedSec = 0;
+    let timerId = null;
+    let wakeLock = null;
+    let gpsStartTime = 0;
 
-    function loadRates() {
-        try {
-            const saved = JSON.parse(localStorage.getItem('taxi_rates') || 'null');
-            return Object.assign({}, DEFAULT_RATES, saved || {});
-        } catch (e) {
-            return Object.assign({}, DEFAULT_RATES);
-        }
+    function loadTariff() {
+      try {
+        return { ...DEFAULT_TARIFF, ...JSON.parse(localStorage.getItem(TARIFF_KEY) || '{}') };
+      } catch {
+        return { ...DEFAULT_TARIFF };
+      }
     }
 
-    function fillRateForm() {
-        document.getElementById('base-fare').value = rates.baseFare;
-        document.getElementById('tier1-end').value = rates.tier1End;
-        document.getElementById('tier1-rate').value = rates.tier1Rate;
-        document.getElementById('tier2-rate').value = rates.tier2Rate;
-        document.getElementById('round-step').value = String(rates.roundStep);
-        renderRatePreview();
-    }
-
-    function renderRatePreview() {
-        const endKm = Math.max(1, Number(rates.tier1End) || 10);
-        const span1 = Math.max(0, endKm - 1);
-        const stepText = rates.roundStep === 1 ? 'không làm tròn' : `làm tròn ${Number(rates.roundStep).toLocaleString('vi-VN')} đ`;
-        document.getElementById('rate-preview').innerHTML =
-            `Đang áp dụng: <strong>${Number(rates.baseFare).toLocaleString('vi-VN')} đ</strong> (0–1 km) • ` +
-            `<strong>${Number(rates.tier1Rate).toLocaleString('vi-VN')} đ/km</strong> (sau 1–${endKm} km, ${span1} km) • ` +
-            `<strong>${Number(rates.tier2Rate).toLocaleString('vi-VN')} đ/km</strong> (từ ${endKm} km+), ${stepText}.`;
-    }
-
-    function saveRates() {
-        const baseFare = Math.max(0, Number(document.getElementById('base-fare').value) || 0);
-        const tier1End = Math.max(1, Number(document.getElementById('tier1-end').value) || 10);
-        const tier1Rate = Math.max(0, Number(document.getElementById('tier1-rate').value) || 0);
-        const tier2Rate = Math.max(0, Number(document.getElementById('tier2-rate').value) || 0);
-        const roundStep = Math.max(1, Number(document.getElementById('round-step').value) || 1000);
-
-        rates = { baseFare, tier1End, tier1Rate, tier2Rate, roundStep };
-        localStorage.setItem('taxi_rates', JSON.stringify(rates));
-        renderRatePreview();
-        updateUI();
-        document.getElementById('rate-msg').innerText = 'Đã lưu biểu phí mới và cập nhật ngay cho chuyến hiện tại.';
-    }
-
-    function resetDefaultRates() {
-        rates = Object.assign({}, DEFAULT_RATES);
-        localStorage.setItem('taxi_rates', JSON.stringify(rates));
-        fillRateForm();
-        updateUI();
-        document.getElementById('rate-msg').innerText = 'Đã khôi phục biểu phí mặc định.';
+    function saveTariff() {
+      tariff = {
+        base: Number(document.getElementById('tariff-base').value) || DEFAULT_TARIFF.base,
+        mid: Number(document.getElementById('tariff-mid').value) || DEFAULT_TARIFF.mid,
+        far: Number(document.getElementById('tariff-far').value) || DEFAULT_TARIFF.far,
+        extra: Number(document.getElementById('tariff-extra').value) || 0
+      };
+      localStorage.setItem(TARIFF_KEY, JSON.stringify(tariff));
+      updateUI();
+      alert('Đã lưu biểu phí!');
     }
 
     function calculateFare(km) {
-        if (km <= 0) return 0;
-        const endKm = Math.max(1, Number(rates.tier1End) || 10);
-        let fare = 0;
-
-        if (km <= 1) {
-            fare = rates.baseFare;
-        } else if (km <= endKm) {
-            fare = rates.baseFare + (km - 1) * rates.tier1Rate;
-        } else {
-            fare = rates.baseFare + (endKm - 1) * rates.tier1Rate + (km - endKm) * rates.tier2Rate;
-        }
-
-        const step = Math.max(1, Number(rates.roundStep) || 1000);
-        return step === 1 ? Math.round(fare) : Math.round(fare / step) * step;
+      let fare = tariff.base;
+      if (km > 1) {
+        const midKm = Math.min(km, 10) - 1;
+        fare += midKm * tariff.mid;
+      }
+      if (km > 10) {
+        fare += (km - 10) * tariff.far;
+      }
+      fare += tariff.extra || 0;
+      return Math.round(fare / 500) * 500;
     }
 
-    function updateUI() {
-        const fare = calculateFare(totalKm);
-        document.getElementById('total-fare').innerText = fare.toLocaleString('vi-VN') + ' đ';
-        document.getElementById('distance-display').innerText = `Quãng đường: ${totalKm.toFixed(2)} km`;
-        document.getElementById('km-input').value = totalKm > 0 ? totalKm.toFixed(2) : 0;
+    function formatVND(amount) {
+      return amount.toLocaleString('vi-VN') + 'đ';
+    }
 
-        const avg = totalKm > 0 ? Math.round(fare / totalKm) : 0;
-        document.getElementById('avg-price').innerText = `TB: ${avg.toLocaleString('vi-VN')} đ/km`;
+    function formatDuration(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
     }
 
     function getDistanceFromLatLonInKm(lat1, lon1, lat2, lon2) {
-        const R = 6371;
-        const dLat = (lat2 - lat1) * Math.PI / 180;
-        const dLon = (lon2 - lon1) * Math.PI / 180;
-        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-                  Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-                  Math.sin(dLon / 2) * Math.sin(dLon / 2);
-        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        return R * c;
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
-    let wakeLock = null;
-    let bestAccuracy = Infinity;
-    let gpsStartTime = 0;
 
     async function requestWakeLock() {
-        try {
-            if ('wakeLock' in navigator) {
-                wakeLock = await navigator.wakeLock.request('screen');
-            }
-        } catch (e) {
-            // Bỏ qua nếu thiết bị/trình duyệt chặn Wake Lock (vd: chế độ tiết kiệm pin)
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLock = await navigator.wakeLock.request('screen');
         }
+      } catch {}
     }
 
     async function releaseWakeLock() {
-        try {
-            if (wakeLock !== null) {
-                await wakeLock.release();
-                wakeLock = null;
-            }
-        } catch (e) {}
+      try {
+        if (wakeLock !== null) {
+          await wakeLock.release();
+          wakeLock = null;
+        }
+      } catch {}
     }
 
     document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && isRunning) {
-            requestWakeLock();
-        }
+      if (document.visibilityState === 'visible' && isRunning) {
+        requestWakeLock();
+      }
     });
 
+    function startTimer() {
+      clearInterval(timerId);
+      timerId = setInterval(() => {
+        elapsedSec += 1;
+        document.getElementById('time-display').innerText = formatDuration(elapsedSec);
+      }, 1000);
+    }
+
     function startTrip() {
-        if (!navigator.geolocation) {
-            alert("Trình duyệt không hỗ trợ GPS!");
-            return;
-        }
-        isRunning = true;
-        lastCoords = null;
-        bestAccuracy = Infinity;
-        gpsStartTime = Date.now();
+      if (!navigator.geolocation) {
+        alert('Trình duyệt không hỗ trợ GPS!');
+        return;
+      }
 
-        document.getElementById('btn-start').style.display = 'none';
-        document.getElementById('btn-stop').style.display = 'flex';
-        document.getElementById('btn-save').style.display = 'flex';
-        document.getElementById('gps-dot').classList.add('active');
-        document.getElementById('gps-text').innerText = 'Đang khóa GPS...';
+      isRunning = true;
+      lastCoords = null;
+      gpsStartTime = Date.now();
 
-        requestWakeLock();
+      document.getElementById('btn-start').style.display = 'none';
+      document.getElementById('btn-stop').style.display = 'flex';
+      document.getElementById('btn-save').style.display = 'flex';
+      document.getElementById('gps-dot').classList.add('active');
+      document.getElementById('gps-text').innerText = 'Đang khóa GPS...';
 
-        // 1. Lấy vị trí gần nhất/nhanh nhất ngay lập tức để có điểm neo sớm
-        navigator.geolocation.getCurrentPosition(
-            (pos) => {
-                const { latitude, longitude, accuracy } = pos.coords;
-                bestAccuracy = Math.min(bestAccuracy, accuracy || 999);
-                if (!lastCoords) {
-                    lastCoords = { latitude, longitude };
-                }
-                document.getElementById('gps-text').innerText = `GPS ±${Math.round(accuracy)}m`;
-            },
-            () => {},
-            { enableHighAccuracy: false, maximumAge: 30000, timeout: 4000 }
-        );
+      requestWakeLock();
+      startTimer();
 
-        // 2. Theo dõi liên tục: nới ngưỡng lúc mới bật để không bỏ lỡ điểm đầu
-        watchId = navigator.geolocation.watchPosition(
-            (position) => {
-                const { latitude, longitude, accuracy } = position.coords;
-                const acc = accuracy || 999;
-                bestAccuracy = Math.min(bestAccuracy, acc);
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude, accuracy } = pos.coords;
+          if (!lastCoords) lastCoords = { latitude, longitude };
+          document.getElementById('gps-text').innerText = `GPS ±${Math.round(accuracy || 0)}m`;
+        },
+        () => {},
+        { enableHighAccuracy: false, maximumAge: 30000, timeout: 4000 }
+      );
 
-                const elapsed = Date.now() - gpsStartTime;
-                const maxAllowedAccuracy = elapsed < 15000 ? 120 : 50;
-                document.getElementById('gps-text').innerText = `GPS ±${Math.round(acc)}m`;
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
 
-                if (acc > maxAllowedAccuracy) return;
+      watchId = navigator.geolocation.watchPosition(
+        (position) => {
+          const { latitude, longitude, accuracy, speed } = position.coords;
+          const acc = accuracy || 999;
+          const elapsed = Date.now() - gpsStartTime;
+          const maxAllowedAccuracy = elapsed < 15000 ? 120 : 50;
 
-                if (lastCoords) {
-                    const dist = getDistanceFromLatLonInKm(
-                        lastCoords.latitude, lastCoords.longitude,
-                        latitude, longitude
-                    );
-                    // Lọc nhiễu đứng yên (chỉ cộng khi dịch chuyển > 8m)
-                    if (dist >= 0.008 && dist < 1.5) {
-                        totalKm += dist;
-                        lastCoords = { latitude, longitude };
-                        updateUI();
-                    }
-                } else {
-                    lastCoords = { latitude, longitude };
-                }
-            },
-            (err) => {
-                document.getElementById('gps-text').innerText = 'Lỗi GPS: ' + err.message;
-                document.getElementById('gps-dot').classList.remove('active');
-            },
-            { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
-        );
+          document.getElementById('gps-text').innerText = `GPS ±${Math.round(acc)}m`;
+          const kmh = speed && speed > 0.5 ? Math.round(speed * 3.6) : 0;
+          document.getElementById('speed-display').innerText = `${kmh} km/h`;
+
+          if (acc > maxAllowedAccuracy) return;
+
+          if (lastCoords) {
+            const dist = getDistanceFromLatLonInKm(
+              lastCoords.latitude, lastCoords.longitude,
+              latitude, longitude
+            );
+            if (dist >= 0.008 && dist < 1.5) {
+              totalKm += dist;
+              lastCoords = { latitude, longitude };
+              updateUI();
+            }
+          } else {
+            lastCoords = { latitude, longitude };
+          }
+        },
+        (err) => {
+          document.getElementById('gps-text').innerText = 'Lỗi GPS';
+          document.getElementById('gps-dot').classList.remove('active');
+        },
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+      );
     }
 
     function stopTrip() {
-        if (watchId !== null) {
-            navigator.geolocation.clearWatch(watchId);
-            watchId = null;
-        }
-        releaseWakeLock();
-        isRunning = false;
-        document.getElementById('btn-start').style.display = 'flex';
-        document.getElementById('btn-start').innerText = '▶ TIẾP TỤC CHẠY (GPS)';
-        document.getElementById('btn-stop').style.display = 'none';
-        document.getElementById('gps-dot').classList.remove('active');
-        document.getElementById('gps-text').innerText = 'Đã tạm dừng';
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+      clearInterval(timerId);
+      releaseWakeLock();
+      isRunning = false;
+
+      document.getElementById('btn-start').style.display = 'flex';
+      document.getElementById('btn-start').innerText = '▶ TIẾP TỤC CHẠY (GPS)';
+      document.getElementById('btn-stop').style.display = 'none';
+      document.getElementById('gps-dot').classList.remove('active');
+      document.getElementById('gps-text').innerText = 'Đã tạm dừng';
+      document.getElementById('speed-display').innerText = '0 km/h';
+    }
+
+    function manualOverride() {
+      const input = prompt('Nhập tổng quãng đường (km):', totalKm.toFixed(2));
+      if (input === null) return;
+      const val = parseFloat(input.replace(',', '.'));
+      if (!isNaN(val) && val >= 0) {
+        totalKm = val;
+        updateUI();
+      }
     }
 
     function resetMeter() {
-        stopTrip();
-        totalKm = 0;
-        lastCoords = null;
-        document.getElementById('btn-start').innerText = '▶ BẮT ĐẦU CHẠY (GPS)';
-        document.getElementById('btn-save').style.display = 'none';
-        document.getElementById('gps-text').innerText = 'GPS Sẵn sàng';
-        updateUI();
-    }
-
-    function onManualInput() {
-        const val = parseFloat(document.getElementById('km-input').value);
-        totalKm = isNaN(val) || val < 0 ? 0 : val;
-        updateUI();
-    }
-
-    function addKm(val) {
-        totalKm += val;
-        updateUI();
+      stopTrip();
+      totalKm = 0;
+      elapsedSec = 0;
+      lastCoords = null;
+      document.getElementById('btn-start').innerText = '▶ BẮT ĐẦU CHẠY (GPS)';
+      document.getElementById('btn-save').style.display = 'none';
+      document.getElementById('gps-text').innerText = 'Sẵn sàng';
+      document.getElementById('time-display').innerText = '00:00';
+      updateUI();
     }
 
     function saveTrip() {
-        if (totalKm <= 0) {
-            alert("Quãng đường đang bằng 0 km!");
-            return;
-        }
-        stopTrip();
-        const history = JSON.parse(localStorage.getItem('taxi_history') || '[]');
-        const fare = calculateFare(totalKm);
-        const now = new Date();
-        history.unshift({
-            time: now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' - ' + now.toLocaleDateString('vi-VN'),
-            km: totalKm.toFixed(2),
-            fare: fare
-        });
-        localStorage.setItem('taxi_history', JSON.stringify(history));
-        alert(`Đã lưu chuyến đi: ${totalKm.toFixed(2)} km - ${fare.toLocaleString('vi-VN')} đ`);
-        resetMeter();
-        renderHistory();
-    }
-
-    function renderHistory() {
-        const history = JSON.parse(localStorage.getItem('taxi_history') || '[]');
-        const listEl = document.getElementById('history-list');
-        let totalRev = 0;
-
-        if (history.length === 0) {
-            listEl.innerHTML = '<div class="empty-state">Chưa có chuyến đi nào được lưu</div>';
-            document.getElementById('total-revenue').innerText = '0 đ';
-            return;
-        }
-
-        listEl.innerHTML = history.map(item => {
-            totalRev += item.fare;
-            return `
-                <div class="history-item">
-                    <div>
-                        <div class="h-km">${item.km} km</div>
-                        <div class="h-time">${item.time}</div>
-                    </div>
-                    <div class="h-fare">${item.fare.toLocaleString('vi-VN')} đ</div>
-                </div>
-            `;
-        }).join('');
-        document.getElementById('total-revenue').innerText = totalRev.toLocaleString('vi-VN') + ' đ';
+      const fare = calculateFare(totalKm);
+      const history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+      history.unshift({
+        id: Date.now(),
+        time: new Date().toLocaleString('vi-VN'),
+        km: Number(totalKm.toFixed(2)),
+        duration: formatDuration(elapsedSec),
+        fare
+      });
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(0, 100)));
+      renderHistory();
+      alert(`Đã lưu cuốc ${totalKm.toFixed(2)} km - ${formatVND(fare)}`);
     }
 
     function clearHistory() {
-        if (confirm("Bạn có chắc muốn xóa toàn bộ lịch sử chuyến đi?")) {
-            localStorage.removeItem('taxi_history');
-            renderHistory();
-        }
+      if (!confirm('Xóa toàn bộ lịch sử cuốc xe?')) return;
+      localStorage.removeItem(HISTORY_KEY);
+      renderHistory();
     }
 
-    function switchTab(tabName, el) {
-        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
-        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-        document.getElementById('tab-' + tabName).classList.add('active');
-        el.classList.add('active');
-        if (tabName === 'history') renderHistory();
-        if (tabName === 'rates') {
-            fillRateForm();
-            document.getElementById('rate-msg').innerText = '';
-        }
+    function renderHistory() {
+      const list = document.getElementById('history-list');
+      const history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+      if (!history.length) {
+        list.innerHTML = '<div style="color:var(--muted);font-size:13px;">Chưa có cuốc nào được lưu.</div>';
+        return;
+      }
+      list.innerHTML = history.map(item => `
+        <div class="history-item">
+          <div>
+            <strong>${item.km.toFixed(2)} km</strong> · ${item.duration}<br>
+            <span style="color:var(--muted);font-size:11px;">${item.time}</span>
+          </div>
+          <strong style="color:var(--primary-dark);">${formatVND(item.fare)}</strong>
+        </div>
+      `).join('');
     }
 
-    fillRateForm();
+    function updateUI() {
+      document.getElementById('km-display').innerText = `${totalKm.toFixed(2)} km`;
+      document.getElementById('fare-display').innerText = formatVND(calculateFare(totalKm));
+    }
+
+    document.getElementById('tariff-base').value = tariff.base;
+    document.getElementById('tariff-mid').value = tariff.mid;
+    document.getElementById('tariff-far').value = tariff.far;
+    document.getElementById('tariff-extra').value = tariff.extra;
     updateUI();
     renderHistory();
-</script>
-
+  </script>
 </body>
 </html>
