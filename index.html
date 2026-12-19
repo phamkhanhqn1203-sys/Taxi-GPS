@@ -159,4 +159,348 @@
       </div>
       <div class="row">
         <input id="q-place" placeholder="Gõ tên đường, quán, hoặc lat,lng..." oninput="onSearchInput()">
-        <button class
+        <button class="action" onclick="runSearch(true)">Tìm</button>
+      </div>
+      <div id="search-results"></div>
+      <div class="row" style="margin-top:8px;">
+        <button class="action secondary" onclick="saveFavorite()">⭐ Lưu điểm</button>
+        <button class="action ok" onclick="openExternalNav()">🗺 Dẫn đường ngoài</button>
+      </div>
+    </div>
+
+    <div id="sheet-favs" class="sheet">
+      <div class="sheet-head">
+        <span>Điểm đến yêu thích</span>
+        <button class="close-btn" onclick="closeSheets()">×</button>
+      </div>
+      <div id="fav-list"></div>
+    </div>
+
+    <div id="sheet-trips" class="sheet">
+      <div class="sheet-head">
+        <strong id="day-sum">Chuyến của tôi</strong>
+        <div style="display:flex;gap:6px;">
+          <button class="action danger" style="padding:6px 10px;font-size:12px;" onclick="clearTrips()">Xóa</button>
+          <button class="close-btn" onclick="closeSheets()">×</button>
+        </div>
+      </div>
+      <div id="trip-list"></div>
+    </div>
+
+    <div id="sheet-settings" class="sheet">
+      <div class="sheet-head">
+        <span>Biểu phí bậc thang (VND)</span>
+        <button class="close-btn" onclick="closeSheets()">×</button>
+      </div>
+      <div class="grid-2">
+        <label>Mở cửa (1km đầu)<input id="t-base" type="number" step="500"></label>
+        <label>&gt;1 - 10km (/km)<input id="t-mid" type="number" step="500"></label>
+        <label>11km+ (/km)<input id="t-far" type="number" step="500"></label>
+        <label>Phụ phí<input id="t-extra" type="number" step="500"></label>
+      </div>
+      <div class="row" style="margin-top:10px;"><button class="action" onclick="saveTariff()">Lưu biểu phí</button></div>
+    </div>
+
+    <div id="sheet-menu" class="sheet">
+      <div class="sheet-head">
+        <span>Thao tác nhanh</span>
+        <button class="close-btn" onclick="closeSheets()">×</button>
+      </div>
+      <div class="row">
+        <button class="action secondary" onclick="manualKm()">✏️ Nhập KM tay</button>
+        <button class="action danger" onclick="finishAndReset(false)">↺ Hủy &amp; Reset</button>
+      </div>
+      <div class="row"><button class="action secondary" onclick="closeSheets()">Đóng</button></div>
+    </div>
+
+    <div class="bottom-stack">
+      <button id="cta-main" class="cta-main" onclick="toggleTrip()">▶ Bắt đầu chạy</button>
+      <div class="dock">
+        <button id="tab-search" onclick="toggleSheet('search')">🔍<span>Bản đồ</span></button>
+        <button id="tab-favs" onclick="toggleSheet('favs')">💚<span>Điểm đến</span></button>
+        <button id="tab-trips" onclick="toggleSheet('trips')">🧾<span>Chuyến</span></button>
+        <button id="tab-settings" onclick="toggleSheet('settings')">⚙️<span>Cài đặt</span></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const TARIFF_KEY = 'vf6_tariff_v1', TRIPS_KEY = 'vf6_history_v1', FAV_KEY = 'vf6_favs_v1';
+    const DEFAULT_TARIFF = { base: 25000, mid: 11500, far: 9000, extra: 0 };
+
+    function readStorage(key, fallback) {
+      try { return JSON.parse(localStorage.getItem(key) || 'null') || fallback; } catch { return fallback; }
+    }
+
+    let tariff = { ...DEFAULT_TARIFF, ...readStorage(TARIFF_KEY, {}) };
+    let isRunning = false, followMe = true, watchId = null, timerId = null, wakeLock = null;
+    let totalKm = 0, elapsedSec = 0, lastCoords = null, gpsStart = 0;
+    let pickedPt = null, carMarker = null, pinMarker = null, searchTimer = null, searchSeq = 0;
+
+    let map = null, trackLine = null;
+    try {
+      map = L.map('map', { zoomControl: false }).setView([13.756, 109.219], 13);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+      trackLine = L.polyline([], { color: '#00b1b8', weight: 5 }).addTo(map);
+    } catch {}
+
+    function calcFare(km) {
+      if (!isRunning && km <= 0) return 0;
+      let f = tariff.base;
+      if (km > 1) f += (Math.min(km, 10) - 1) * tariff.mid;
+      if (km > 10) f += (km - 10) * tariff.far;
+      f += tariff.extra || 0;
+      return Math.round(f / 500) * 500;
+    }
+
+    function fmtVND(n) { return (n || 0).toLocaleString('vi-VN') + 'đ'; }
+    function fmtTime(s) { return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; }
+    function haversineKm(a, b, c, d) {
+      const R = 6371, p = Math.PI / 180;
+      const x = Math.sin((c-a)*p/2)**2 + Math.cos(a*p)*Math.cos(c*p)*Math.sin((d-b)*p/2)**2;
+      return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+    }
+
+    async function setWakeLock(enable) {
+      try {
+        if (enable && 'wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
+        else if (!enable && wakeLock) { await wakeLock.release(); wakeLock = null; }
+      } catch {}
+    }
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && isRunning) setWakeLock(true); });
+
+    function updateHUD(speedKmh = 0) {
+      document.getElementById('fare-val').innerText = fmtVND(calcFare(totalKm));
+      document.getElementById('km-val').innerText = totalKm.toFixed(2);
+      document.getElementById('spd-val').innerText = `${Math.round(speedKmh)} km/h`;
+      document.getElementById('time-btn').innerText = fmtTime(elapsedSec);
+    }
+
+    function toggleTrip() { isRunning ? finishAndReset(true) : startTrip(); }
+
+    function startTrip() {
+      if (!navigator.geolocation) return alert('Thiết bị không hỗ trợ GPS.');
+      isRunning = true; totalKm = 0; elapsedSec = 0; lastCoords = null; gpsStart = Date.now();
+      if (trackLine) trackLine.setLatLngs([]);
+      setWakeLock(true);
+      const btn = document.getElementById('cta-main');
+      btn.classList.add('running'); btn.innerText = '⏹ Kết thúc chuyến';
+      updateHUD(0);
+
+      clearInterval(timerId);
+      timerId = setInterval(() => { elapsedSec++; updateHUD(); }, 1000);
+
+      navigator.geolocation.getCurrentPosition((p) => {
+        if (!lastCoords) lastCoords = { lat: p.coords.latitude, lng: p.coords.longitude };
+        moveCar(p.coords.latitude, p.coords.longitude);
+      }, () => {}, { enableHighAccuracy: false, maximumAge: 30000, timeout: 4000 });
+
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      watchId = navigator.geolocation.watchPosition((p) => {
+        const { latitude: lat, longitude: lng, accuracy, speed } = p.coords;
+        const acc = accuracy || 999, limit = (Date.now() - gpsStart) < 15000 ? 120 : 50;
+        document.getElementById('acc-btn').innerText = `±${Math.round(acc)}`;
+        moveCar(lat, lng);
+        if (acc <= limit && lastCoords) {
+          const d = haversineKm(lastCoords.lat, lastCoords.lng, lat, lng);
+          if (d >= 0.008 && d < 1.5) { totalKm += d; lastCoords = { lat, lng }; if (trackLine) trackLine.addLatLng([lat, lng]); }
+        } else if (acc <= limit) lastCoords = { lat, lng };
+        updateHUD(speed && speed > 0.5 ? speed * 3.6 : 0);
+      }, () => {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
+    }
+
+    function finishAndReset(shouldSave) {
+      if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+      clearInterval(timerId); setWakeLock(false);
+      if (shouldSave && (totalKm > 0 || elapsedSec > 5)) {
+        const trips = readStorage(TRIPS_KEY, []);
+        trips.unshift({ time: new Date().toLocaleString('vi-VN'), km: Number(totalKm.toFixed(2)), dur: fmtTime(elapsedSec), fare: calcFare(totalKm) });
+        try { localStorage.setItem(TRIPS_KEY, JSON.stringify(trips.slice(0, 100))); } catch {}
+        renderTrips();
+      }
+      isRunning = false; totalKm = 0; elapsedSec = 0; lastCoords = null;
+      if (trackLine) trackLine.setLatLngs([]);
+      const btn = document.getElementById('cta-main');
+      btn.classList.remove('running'); btn.innerText = '▶ Bắt đầu chạy';
+      document.getElementById('acc-btn').innerText = '±--';
+      closeSheets(); updateHUD(0);
+    }
+
+    function moveCar(lat, lng) {
+      if (!map) return;
+      if (!carMarker) carMarker = L.circleMarker([lat, lng], { radius: 9, color: '#fff', weight: 3, fillColor: '#00b1b8', fillOpacity: 1 }).addTo(map);
+      else carMarker.setLatLng([lat, lng]);
+      if (followMe) map.setView([lat, lng], Math.max(map.getZoom(), 15));
+    }
+
+    function toggleFollow() { followMe = !followMe; document.getElementById('track-btn').classList.toggle('active', followMe); }
+    function centerMap() { if (map && carMarker) { followMe = true; document.getElementById('track-btn').classList.add('active'); map.setView(carMarker.getLatLng(), 16); } }
+
+    function getBiasCoords() {
+      if (carMarker) return carMarker.getLatLng();
+      if (map) return map.getCenter();
+      return { lat: 13.756, lng: 109.219 };
+    }
+
+    function onSearchInput() {
+      clearTimeout(searchTimer);
+      const q = document.getElementById('q-place').value.trim();
+      if (q.length < 2) { document.getElementById('search-results').innerHTML = ''; return; }
+      searchTimer = setTimeout(() => runSearch(false), 450);
+    }
+
+    async function runSearch(isExplicit) {
+      const q = document.getElementById('q-place').value.trim();
+      if (!q) return;
+
+      const coordMatch = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+      if (coordMatch) {
+        selectPlace(Number(coordMatch[1]), Number(coordMatch[2]), `Tọa độ ${coordMatch[1]}, ${coordMatch[2]}`);
+        return;
+      }
+
+      const seq = ++searchSeq;
+      const box = document.getElementById('search-results');
+      if (isExplicit) box.innerHTML = '<div style="font-size:12px;color:var(--muted);">Đang tìm...</div>';
+
+      const bias = getBiasCoords();
+      let items = [];
+
+      try {
+        const pRes = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${bias.lat}&lon=${bias.lng}&limit=6&lang=default`);
+        if (pRes.ok) {
+          const pData = await pRes.json();
+          items = (pData.features || []).map(f => {
+            const c = f.geometry?.coordinates || [];
+            const props = f.properties || {};
+            const title = props.name || props.street || 'Địa điểm';
+            const sub = [props.housenumber, props.street, props.district, props.city, props.state].filter(Boolean).join(', ');
+            return { lat: c[1], lon: c[0], title, sub: sub || props.country || 'Việt Nam' };
+          }).filter(x => typeof x.lat === 'number' && typeof x.lon === 'number');
+        }
+      } catch {}
+
+      if (!items.length) {
+        try {
+          const nRes = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=vn&viewbox=${bias.lng-0.4},${bias.lat+0.4},${bias.lng+0.4},${bias.lat-0.4}&q=${encodeURIComponent(q)}`);
+          if (nRes.ok) {
+            const nData = await nRes.json();
+            items = nData.map(it => {
+              const parts = (it.display_name || '').split(',');
+              return { lat: Number(it.lat), lon: Number(it.lon), title: parts[0] || it.display_name, sub: parts.slice(1, 4).join(',').trim() };
+            });
+          }
+        } catch {}
+      }
+
+      if (seq !== searchSeq) return;
+      items.sort((a, b) => haversineKm(bias.lat, bias.lng, a.lat, a.lon) - haversineKm(bias.lat, bias.lng, b.lat, b.lon));
+
+      box.innerHTML = '';
+      if (!items.length) {
+        box.innerHTML = '<div style="font-size:12px;color:var(--muted);">Không tìm thấy. Thử gõ ngắn hơn hoặc dán tọa độ lat,lng.</div>';
+        return;
+      }
+
+      items.forEach(it => {
+        const distKm = haversineKm(bias.lat, bias.lng, it.lat, it.lon);
+        const fullLabel = it.sub ? `${it.title} (${it.sub})` : it.title;
+        const el = document.createElement('div');
+        el.className = 'result-item';
+        el.innerHTML = `<div><strong>${it.title}</strong> · <span style="color:var(--primary-dark);">${distKm.toFixed(1)} km</span></div><div class="result-sub">${it.sub}</div>`;
+        el.onclick = () => selectPlace(it.lat, it.lon, fullLabel);
+        box.appendChild(el);
+      });
+    }
+
+    function selectPlace(lat, lng, label) {
+      pickedPt = { lat, lng, label };
+      document.getElementById('q-place').value = label;
+      document.getElementById('search-results').innerHTML = '';
+      if (map) {
+        if (pinMarker) map.removeLayer(pinMarker);
+        pinMarker = L.marker([lat, lng]).addTo(map);
+        followMe = false; document.getElementById('track-btn').classList.remove('active');
+        map.setView([lat, lng], 16);
+      }
+    }
+
+    function openExternalNav() {
+      if (!pickedPt) return alert('Hãy chọn địa điểm trước.');
+      const url = /iPhone|iPad/i.test(navigator.userAgent) ? `maps://?daddr=${pickedPt.lat},${pickedPt.lng}` : `https://www.google.com/maps/dir/?api=1&destination=${pickedPt.lat},${pickedPt.lng}`;
+      window.open(url, '_blank');
+    }
+
+    function saveFavorite() {
+      if (!pickedPt) return alert('Chưa có địa điểm để lưu.');
+      const favs = readStorage(FAV_KEY, []);
+      favs.unshift(pickedPt);
+      try { localStorage.setItem(FAV_KEY, JSON.stringify(favs.slice(0, 20))); } catch {}
+      renderFavs(); alert('Đã lưu điểm đến.');
+    }
+
+    function renderFavs() {
+      const box = document.getElementById('fav-list');
+      const favs = readStorage(FAV_KEY, []);
+      box.innerHTML = '';
+      if (!favs.length) { box.innerHTML = '<div style="font-size:13px;color:var(--muted);">Chưa có điểm yêu thích.</div>'; return; }
+      favs.forEach(f => {
+        const el = document.createElement('div');
+        el.className = 'trip-item'; el.textContent = f.label;
+        el.onclick = () => { selectPlace(f.lat, f.lng, f.label); closeSheets(); };
+        box.appendChild(el);
+      });
+    }
+
+    function renderTrips() {
+      const box = document.getElementById('trip-list');
+      const trips = readStorage(TRIPS_KEY, []);
+      const sum = trips.reduce((a, b) => a + (b.fare || 0), 0);
+      document.getElementById('day-sum').innerText = `Chuyến của tôi (${fmtVND(sum)})`;
+      box.innerHTML = trips.length
+        ? trips.map(t => `<div class="trip-item"><strong>${Number(t.km || 0).toFixed(2)} km</strong> · ${t.dur || '00:00'} · <strong>${fmtVND(t.fare)}</strong><br><span style="font-size:11px;color:var(--muted);">${t.time || ''}</span></div>`).join('')
+        : '<div style="font-size:13px;color:var(--muted);">Chưa có cuốc xe.</div>';
+    }
+
+    function clearTrips() { try { localStorage.removeItem(TRIPS_KEY); } catch {} renderTrips(); }
+    function manualKm() {
+      const v = parseFloat((prompt('Nhập KM:', totalKm.toFixed(2)) || '').replace(',', '.'));
+      if (!isNaN(v) && v >= 0) { if (!isRunning && v > 0) isRunning = true; totalKm = v; updateHUD(); closeSheets(); }
+    }
+
+    function saveTariff() {
+      tariff = {
+        base: Number(document.getElementById('t-base').value) || DEFAULT_TARIFF.base,
+        mid: Number(document.getElementById('t-mid').value) || DEFAULT_TARIFF.mid,
+        far: Number(document.getElementById('t-far').value) || DEFAULT_TARIFF.far,
+        extra: Number(document.getElementById('t-extra').value) || 0
+      };
+      try { localStorage.setItem(TARIFF_KEY, JSON.stringify(tariff)); } catch {}
+      updateHUD(); closeSheets();
+    }
+
+    function closeSheets() {
+      document.querySelectorAll('.sheet').forEach(s => s.classList.remove('open'));
+      document.querySelectorAll('.dock button').forEach(b => b.classList.remove('active'));
+    }
+
+    function toggleSheet(name) {
+      const el = document.getElementById(`sheet-${name}`);
+      const wasOpen = el.classList.contains('open');
+      closeSheets();
+      if (!wasOpen) {
+        el.classList.add('open');
+        const tab = document.getElementById(`tab-${name}`);
+        if (tab) tab.classList.add('active');
+      }
+    }
+
+    document.getElementById('t-base').value = tariff.base;
+    document.getElementById('t-mid').value = tariff.mid;
+    document.getElementById('t-far').value = tariff.far;
+    document.getElementById('t-extra').value = tariff.extra;
+    updateHUD(0); renderFavs(); renderTrips();
+  </script>
+</body>
+</html>
