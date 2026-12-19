@@ -298,6 +298,34 @@
         const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         return R * c;
     }
+    let wakeLock = null;
+    let bestAccuracy = Infinity;
+    let gpsStartTime = 0;
+
+    async function requestWakeLock() {
+        try {
+            if ('wakeLock' in navigator) {
+                wakeLock = await navigator.wakeLock.request('screen');
+            }
+        } catch (e) {
+            // Bỏ qua nếu thiết bị/trình duyệt chặn Wake Lock (vd: chế độ tiết kiệm pin)
+        }
+    }
+
+    async function releaseWakeLock() {
+        try {
+            if (wakeLock !== null) {
+                await wakeLock.release();
+                wakeLock = null;
+            }
+        } catch (e) {}
+    }
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && isRunning) {
+            requestWakeLock();
+        }
+    });
 
     function startTrip() {
         if (!navigator.geolocation) {
@@ -306,23 +334,51 @@
         }
         isRunning = true;
         lastCoords = null;
+        bestAccuracy = Infinity;
+        gpsStartTime = Date.now();
+
         document.getElementById('btn-start').style.display = 'none';
         document.getElementById('btn-stop').style.display = 'flex';
         document.getElementById('btn-save').style.display = 'flex';
         document.getElementById('gps-dot').classList.add('active');
-        document.getElementById('gps-text').innerText = 'Đang đo GPS...';
+        document.getElementById('gps-text').innerText = 'Đang khóa GPS...';
 
+        requestWakeLock();
+
+        // 1. Lấy vị trí gần nhất/nhanh nhất ngay lập tức để có điểm neo sớm
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                const { latitude, longitude, accuracy } = pos.coords;
+                bestAccuracy = Math.min(bestAccuracy, accuracy || 999);
+                if (!lastCoords) {
+                    lastCoords = { latitude, longitude };
+                }
+                document.getElementById('gps-text').innerText = `GPS ±${Math.round(accuracy)}m`;
+            },
+            () => {},
+            { enableHighAccuracy: false, maximumAge: 30000, timeout: 4000 }
+        );
+
+        // 2. Theo dõi liên tục: nới ngưỡng lúc mới bật để không bỏ lỡ điểm đầu
         watchId = navigator.geolocation.watchPosition(
             (position) => {
                 const { latitude, longitude, accuracy } = position.coords;
-                if (accuracy > 50) return;
+                const acc = accuracy || 999;
+                bestAccuracy = Math.min(bestAccuracy, acc);
+
+                const elapsed = Date.now() - gpsStartTime;
+                const maxAllowedAccuracy = elapsed < 15000 ? 120 : 50;
+                document.getElementById('gps-text').innerText = `GPS ±${Math.round(acc)}m`;
+
+                if (acc > maxAllowedAccuracy) return;
 
                 if (lastCoords) {
                     const dist = getDistanceFromLatLonInKm(
                         lastCoords.latitude, lastCoords.longitude,
                         latitude, longitude
                     );
-                    if (dist > 0.01) {
+                    // Lọc nhiễu đứng yên (chỉ cộng khi dịch chuyển > 8m)
+                    if (dist >= 0.008 && dist < 1.5) {
                         totalKm += dist;
                         lastCoords = { latitude, longitude };
                         updateUI();
@@ -335,7 +391,7 @@
                 document.getElementById('gps-text').innerText = 'Lỗi GPS: ' + err.message;
                 document.getElementById('gps-dot').classList.remove('active');
             },
-            { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
+            { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
         );
     }
 
@@ -344,6 +400,7 @@
             navigator.geolocation.clearWatch(watchId);
             watchId = null;
         }
+        releaseWakeLock();
         isRunning = false;
         document.getElementById('btn-start').style.display = 'flex';
         document.getElementById('btn-start').innerText = '▶ TIẾP TỤC CHẠY (GPS)';
