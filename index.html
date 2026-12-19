@@ -72,6 +72,11 @@
     }
     .side-btn.active { outline: 2px solid var(--primary); color: var(--primary-dark); }
 
+    .hud.sheet-open .speed-corner,
+    .hud.sheet-open .side-stack {
+      display: none;
+    }
+
     .bottom-stack {
       position: fixed; left: 14px; right: 14px;
       bottom: max(10px, env(safe-area-inset-bottom));
@@ -98,10 +103,10 @@
 
     .sheet {
       position: fixed; left: 14px; right: 14px;
-      top: calc(70px + env(safe-area-inset-top));
-      max-height: 36dvh;
-      overflow-y: auto; background: rgba(255, 255, 255, 0.96); border-radius: 18px;
-      padding: 11px 12px; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18); display: none;
+      bottom: calc(146px + env(safe-area-inset-bottom));
+      max-height: 40dvh;
+      overflow-y: auto; background: rgba(255, 255, 255, 0.97); border-radius: 18px;
+      padding: 11px 12px; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.2); display: none;
     }
     .sheet.open { display: block; }
     .sheet-head {
@@ -229,6 +234,7 @@
   <script>
     const TARIFF_KEY = 'vf6_tariff_v1', TRIPS_KEY = 'vf6_history_v1', FAV_KEY = 'vf6_favs_v1';
     const DEFAULT_TARIFF = { base: 25000, mid: 11500, far: 9000, extra: 0 };
+    const hudEl = document.querySelector('.hud');
 
     function readStorage(key, fallback) {
       try { return JSON.parse(localStorage.getItem(key) || 'null') || fallback; } catch { return fallback; }
@@ -242,9 +248,25 @@
     let map = null, trackLine = null, routeLine = null;
     try {
       map = L.map('map', { zoomControl: false }).setView([13.756, 109.219], 13);
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+      const tileSources = [
+        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+        'https://a.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png'
+      ];
+      let sourceIdx = 0, errCount = 0;
+      function mountTiles(idx) {
+        const layer = L.tileLayer(tileSources[idx], { maxZoom: 19 });
+        layer.on('tileerror', () => {
+          if (++errCount >= 6 && sourceIdx < tileSources.length - 1) {
+            errCount = 0; sourceIdx += 1; map.removeLayer(layer); mountTiles(sourceIdx);
+          }
+        });
+        layer.addTo(map);
+      }
+      mountTiles(0);
       trackLine = L.polyline([], { color: '#00b1b8', weight: 5 }).addTo(map);
       routeLine = L.polyline([], { color: '#007c8a', weight: 5, opacity: 0.9 }).addTo(map);
+      setTimeout(() => map.invalidateSize(), 300);
     } catch {}
 
     function calcFare(km) {
@@ -430,7 +452,7 @@
           const km = r.distance / 1000;
           const min = Math.max(1, Math.round(r.duration / 60));
           info.innerText = `Đường đi: ${km.toFixed(1)} km · ~${min} phút · Ước tính ${fmtVND(calcFare(km))}`;
-          map.fitBounds(routeLine.getBounds(), { padding: [110, 175] });
+          map.fitBounds(routeLine.getBounds(), { padding: [95, 95] });
           return;
         }
       } catch {}
@@ -515,6 +537,7 @@
     function closeSheets() {
       document.querySelectorAll('.sheet').forEach(s => s.classList.remove('open'));
       document.querySelectorAll('.dock button').forEach(b => b.classList.remove('active'));
+      if (hudEl) hudEl.classList.remove('sheet-open');
     }
 
     function toggleSheet(name) {
@@ -525,6 +548,7 @@
         el.classList.add('open');
         const tab = document.getElementById(`tab-${name}`);
         if (tab) tab.classList.add('active');
+        if (hudEl) hudEl.classList.add('sheet-open');
       }
     }
 
