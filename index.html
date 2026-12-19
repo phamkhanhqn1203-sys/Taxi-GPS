@@ -28,6 +28,10 @@
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body, #map { margin: 0; padding: 0; width: 100%; height: 100dvh; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--ink); }
 
+    .leaflet-tile-pane {
+      filter: contrast(1.04) saturate(1.06);
+    }
+
     .hud {
       position: fixed;
       inset: 0;
@@ -322,7 +326,26 @@
     let pickedPt = null, carMarker = null, pinMarker = null;
 
     const map = L.map('map', { zoomControl: false }).setView([13.756, 109.219], 13);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+
+    const primaryTiles = L.tileLayer(
+      'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+      { subdomains: 'abcd', maxZoom: 20, detectRetina: true }
+    );
+    const fallbackTiles = L.tileLayer(
+      'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+      { maxZoom: 19 }
+    );
+
+    let tileErrors = 0;
+    primaryTiles.on('tileerror', () => {
+      tileErrors += 1;
+      if (tileErrors >= 6 && !map.hasLayer(fallbackTiles)) {
+        map.removeLayer(primaryTiles);
+        fallbackTiles.addTo(map);
+      }
+    });
+    primaryTiles.addTo(map);
+
     const trackLine = L.polyline([], { color: '#00b1b8', weight: 5 }).addTo(map);
 
     function calcFare(km) {
@@ -489,66 +512,4 @@
       favs.unshift(pickedPt);
       localStorage.setItem(FAV_KEY, JSON.stringify(favs.slice(0, 20)));
       renderFavs();
-      alert('Đã lưu điểm đến.');
-    }
-
-    function renderFavs() {
-      const favs = JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
-      document.getElementById('fav-list').innerHTML = favs.length
-        ? favs.map(f => `<div class="trip-item" onclick='selectPlace(${f.lat},${f.lng},${JSON.stringify(f.label)});closeSheets();'>${f.label}</div>`).join('')
-        : '<div style="font-size:13px;color:var(--muted);">Chưa có điểm yêu thích.</div>';
-    }
-
-    function renderTrips() {
-      const trips = JSON.parse(localStorage.getItem(TRIPS_KEY) || '[]');
-      const sum = trips.reduce((a, b) => a + b.fare, 0);
-      document.getElementById('day-sum').innerText = `Chuyến của tôi (${fmtVND(sum)})`;
-      document.getElementById('trip-list').innerHTML = trips.length
-        ? trips.map(t => `<div class="trip-item"><strong>${t.km.toFixed(2)} km</strong> · ${t.dur} · <strong>${fmtVND(t.fare)}</strong><br><span style="font-size:11px;color:var(--muted);">${t.time}</span></div>`).join('')
-        : '<div style="font-size:13px;color:var(--muted);">Chưa có cuốc xe.</div>';
-    }
-
-    function clearTrips() { localStorage.removeItem(TRIPS_KEY); renderTrips(); }
-    function manualKm() {
-      const v = parseFloat((prompt('Nhập KM:', totalKm.toFixed(2)) || '').replace(',', '.'));
-      if (!isNaN(v) && v >= 0) { if (!isRunning && v > 0) isRunning = true; totalKm = v; updateHUD(); closeSheets(); }
-    }
-
-    function saveTariff() {
-      tariff = {
-        base: Number(document.getElementById('t-base').value) || DEFAULT_TARIFF.base,
-        mid: Number(document.getElementById('t-mid').value) || DEFAULT_TARIFF.mid,
-        far: Number(document.getElementById('t-far').value) || DEFAULT_TARIFF.far,
-        extra: Number(document.getElementById('t-extra').value) || 0
-      };
-      localStorage.setItem(TARIFF_KEY, JSON.stringify(tariff));
-      updateHUD();
-      closeSheets();
-    }
-
-    function closeSheets() {
-      document.querySelectorAll('.sheet').forEach(s => s.classList.remove('open'));
-      document.querySelectorAll('.dock button').forEach(b => b.classList.remove('active'));
-    }
-
-    function toggleSheet(name) {
-      const el = document.getElementById(`sheet-${name}`);
-      const wasOpen = el.classList.contains('open');
-      closeSheets();
-      if (!wasOpen) {
-        el.classList.add('open');
-        const tab = document.getElementById(`tab-${name}`);
-        if (tab) tab.classList.add('active');
-      }
-    }
-
-    document.getElementById('t-base').value = tariff.base;
-    document.getElementById('t-mid').value = tariff.mid;
-    document.getElementById('t-far').value = tariff.far;
-    document.getElementById('t-extra').value = tariff.extra;
-    updateHUD(0);
-    renderFavs();
-    renderTrips();
-  </script>
-</body>
-</html>
+      alert('Đã
